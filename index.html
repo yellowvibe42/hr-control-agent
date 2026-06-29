@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ИИ-агент контроля поручений · HR-блок</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.11.0/dist/tabler-icons.min.css">
+  <style>
+    :root {
+      --text-primary: #1a202c;
+      --text-secondary: #4a5568;
+      --text-muted: #718096;
+      --surface-0: #ffffff;
+      --surface-1: #f7f9fc;
+      --surface-2: #edf2f7;
+      --surface-3: #e2e8f0;
+      --bg-accent: #3b82f6;
+      --bg-accent-hover: #2563eb;
+      --bg-success: #10b981;
+      --bg-warning: #f59e0b;
+      --bg-danger: #ef4444;
+      --bg-purple: #7c3aed;
+      --border: #e2e8f0;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08);
+      --radius: 8px;
+      --radius-sm: 5px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --text-primary: #e2e8f0;
+        --text-secondary: #a0aec0;
+        --text-muted: #718096;
+        --surface-0: #1a202c;
+        --surface-1: #2d3748;
+        --surface-2: #374151;
+        --surface-3: #4a5568;
+        --border: #4a5568;
+        --shadow: 0 1px 3px rgba(0,0,0,0.3);
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; background: var(--surface-1); color: var(--text-primary); min-height: 100vh; }
+
+    /* ── Header ── */
+    .header { background: var(--surface-0); border-bottom: 1px solid var(--border); padding: 11px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 200; box-shadow: var(--shadow); }
+    .header-brand { display: flex; align-items: center; gap: 10px; }
+    .header-brand .logo { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #3b82f6, #7c3aed); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; flex-shrink: 0; }
+    .header-title { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .header-sub { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; margin-top: 1px; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--bg-success); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.5} }
+    .header-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    /* ── Buttons ── */
+    .btn { display: inline-flex; align-items: center; gap: 5px; padding: 7px 13px; border-radius: var(--radius-sm); border: 1px solid transparent; cursor: pointer; font-size: 12px; font-weight: 500; transition: background .15s, box-shadow .15s; white-space: nowrap; line-height: 1; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--bg-accent); color: #fff; }
+    .btn-primary:hover { background: var(--bg-accent-hover); }
+    .btn-success { background: var(--bg-success); color: #fff; }
+    .btn-success:hover { background: #059669; }
+    .btn-ai { background: var(--bg-purple); color: #fff; }
+    .btn-ai:hover { background: #6d28d9; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--text-secondary); }
+    .btn-outline:hover { background: var(--surface-2); }
+    .btn-danger { background: var(--bg-danger); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+    /* ── KPI bar ── */
+    .kpi-bar { background: var(--surface-0); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; gap: 10px; overflow-x: auto; }
+    .kpi-card { display: flex; flex-direction: column; align-items: center; min-width: 90px; padding: 8px 14px; background: var(--surface-1); border-radius: var(--radius-sm); border: 1px solid var(--border); flex-shrink: 0; }
+    .kpi-value { font-size: 22px; font-weight: 800; color: var(--text-primary); line-height: 1; }
+    .kpi-label { font-size: 10px; color: var(--text-muted); text-align: center; margin-top: 3px; }
+    .kpi-card.kpi-danger .kpi-value { color: var(--bg-danger); }
+    .kpi-card.kpi-warning .kpi-value { color: var(--bg-warning); }
+    .kpi-card.kpi-success .kpi-value { color: var(--bg-success); }
+
+    /* ── AI Panel ── */
+    .ai-panel { background: linear-gradient(120deg,#f5f3ff,#ede9fe); border-bottom: 1px solid #ddd6fe; }
+    @media (prefers-color-scheme:dark) { .ai-panel { background: linear-gradient(120deg,#2d1b69,#1e1050); border-color:#4c1d95; } }
+    .ai-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; cursor: pointer; user-select: none; }
+    .ai-panel-title { font-size: 13px; font-weight: 600; color: var(--bg-purple); display: flex; align-items: center; gap: 7px; }
+    .ai-panel-body { padding: 0 20px 16px; display: none; }
+    .ai-panel-body.open { display: block; }
+    .ai-text-box { background: var(--surface-0); border-radius: var(--radius); padding: 16px; line-height: 1.75; color: var(--text-secondary); font-size: 13px; border: 1px solid #ddd6fe; }
+    .ai-loading { display: flex; align-items: center; gap: 10px; color: var(--bg-purple); font-size: 13px; padding: 8px 0; }
+    .spinner { width: 16px; height: 16px; border: 2px solid #ddd6fe; border-top-color: var(--bg-purple); border-radius: 50%; animation: spin .65s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Tabs ── */
+    .tabs-nav { background: var(--surface-0); border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; gap: 0; overflow-x: auto; }
+    .tab-btn { padding: 10px 16px; border: none; background: transparent; color: var(--text-muted); font-size: 12px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: color .15s, border-color .15s; display: flex; align-items: center; gap: 5px; }
+    .tab-btn.active { color: var(--bg-accent); border-bottom-color: var(--bg-accent); }
+    .tab-btn:hover:not(.active) { color: var(--text-secondary); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Filters ── */
+    .filters-bar { background: var(--surface-0); border-bottom: 1px solid var(--border); padding: 9px 20px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .filter-input, .filter-select { padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text-primary); font-size: 12px; outline: none; transition: border-color .15s; }
+    .filter-input:focus, .filter-select:focus { border-color: var(--bg-accent); }
+    .filter-input { min-width: 210px; }
+    .filter-label { font-size: 11px; color: var(--text-muted); }
+
+    /* ── Table ── */
+    .table-wrapper { overflow-x: auto; padding: 16px 20px; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface-0); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); min-width: 1100px; }
+    thead th { background: var(--surface-2); padding: 8px 10px; text-align: left; font-size: 11px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; border-bottom: 1px solid var(--border); }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+    tbody tr:hover { background: var(--surface-1); }
+    tbody tr:last-child { border-bottom: none; }
+    td { padding: 8px 10px; font-size: 12px; color: var(--text-secondary); vertical-align: middle; }
+    .id-cell { font-weight: 700; color: var(--bg-accent); white-space: nowrap; font-size: 12px; }
+    .deadline-overdue { color: var(--bg-danger) !important; font-weight: 700; }
+    .deadline-urgent { color: var(--bg-warning) !important; font-weight: 700; }
+    tr.row-overdue { background: rgba(239,68,68,0.04) !important; }
+    tr.row-urgent { background: rgba(245,158,11,0.04) !important; }
+    .content-cell { max-width: 200px; line-height: 1.4; }
+
+    /* ── Badges ── */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+    .badge-success { background: #dcfce7; color: #166534; }
+    .badge-danger  { background: #fee2e2; color: #991b1b; }
+    .badge-warning { background: #fef3c7; color: #92400e; }
+    .badge-info    { background: #dbeafe; color: #1e40af; }
+    .badge-gray    { background: var(--surface-2); color: var(--text-muted); }
+    .badge-purple  { background: #f3e8ff; color: #6b21a8; }
+
+    /* ── Progress ── */
+    .progress-wrap { white-space: nowrap; }
+    .progress-bar { width: 80px; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+    .progress-fill { height: 100%; border-radius: 3px; }
+    .pf-high { background: var(--bg-success); }
+    .pf-mid  { background: var(--bg-warning); }
+    .pf-low  { background: var(--bg-danger); }
+
+    /* ── Action buttons ── */
+    .act-btn { background: none; border: none; cursor: pointer; padding: 4px 5px; border-radius: var(--radius-sm); color: var(--text-muted); transition: background .12s, color .12s; }
+    .act-btn:hover { background: var(--surface-2); color: var(--text-primary); }
+    .act-btn.del:hover { color: var(--bg-danger); }
+
+    /* ── Modal ── */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.52); z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; }
+    .modal { background: var(--surface-0); border-radius: var(--radius); width: 100%; max-width: 580px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); }
+    .modal-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-close { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 4px; border-radius: var(--radius-sm); font-size: 18px; line-height: 1; }
+    .modal-close:hover { background: var(--surface-2); }
+    .modal-body { padding: 20px; }
+    .modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+    .form-control { padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text-primary); font-size: 12px; outline: none; transition: border-color .15s; font-family: inherit; }
+    .form-control:focus { border-color: var(--bg-accent); }
+    textarea.form-control { resize: vertical; min-height: 68px; }
+
+    /* ── Stats ── */
+    .stats-grid { padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width:900px) { .stats-grid { grid-template-columns: 1fr; } }
+    .chart-card { background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .chart-title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 14px; }
+    .chart-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+    .chart-lbl { width: 130px; font-size: 11px; color: var(--text-secondary); text-align: right; flex-shrink: 0; line-height: 1.3; }
+    .chart-track { flex: 1; height: 22px; background: var(--surface-2); border-radius: var(--radius-sm); overflow: hidden; }
+    .chart-fill { height: 100%; border-radius: var(--radius-sm); display: flex; align-items: center; padding-left: 6px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.9); min-width: 2px; transition: width .5s; }
+    .chart-cnt { width: 28px; font-size: 11px; font-weight: 600; color: var(--text-primary); text-align: right; flex-shrink: 0; }
+
+    /* ── Employees ── */
+    .emp-grid { padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .emp-card { background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+    .emp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .emp-name { font-size: 14px; font-weight: 700; }
+    .emp-role { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .emp-circle { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; flex-shrink: 0; }
+    .rc-a { background:#dcfce7; color:#166534; }
+    .rc-b { background:#dbeafe; color:#1e40af; }
+    .rc-c { background:#fef3c7; color:#92400e; }
+    .rc-d { background:#fee2e2; color:#991b1b; }
+    .emp-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .emp-stat { background: var(--surface-1); border-radius: var(--radius-sm); padding: 8px 10px; }
+    .emp-stat-val { font-size: 18px; font-weight: 800; line-height: 1; }
+    .emp-stat-lbl { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .emp-stat.es-danger .emp-stat-val { color: var(--bg-danger); }
+    .emp-stat.es-success .emp-stat-val { color: var(--bg-success); }
+    .emp-discipline { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .emp-disc-lbl { font-size: 11px; color: var(--text-muted); }
+    .emp-disc-val { font-size: 22px; font-weight: 800; }
+
+    /* ── Toast ── */
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); z-index: 3000; font-size: 12px; max-width: 320px; animation: slideup .2s ease; }
+    @keyframes slideup { from { transform: translateY(8px); opacity: 0; } }
+
+    /* ── Empty state ── */
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .empty-state i { font-size: 38px; display: block; margin-bottom: 8px; opacity: .5; }
+
+    /* ── SR only ── */
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+  </style>
+</head>
+<body>
+<h2 class="sr-only">ИИ-агент контроля поручений HR-блока</h2>
+
+<!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
+<header class="header">
+  <div class="header-brand">
+    <div class="logo"><i class="ti ti-robot" aria-hidden="true"></i></div>
+    <div>
+      <div class="header-title">ИИ-агент контроля поручений · HR-блок</div>
+      <div class="header-sub">
+        <span class="status-dot"></span>
+        Руководитель HR-блока &nbsp;·&nbsp; Мониторинг активен
+      </div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-outline btn-sm" onclick="openAddModal('as')">
+      <i class="ti ti-plus" aria-hidden="true"></i> Аппаратное
+    </button>
+    <button class="btn btn-outline btn-sm" onclick="openAddModal('vz')">
+      <i class="ti ti-plus" aria-hidden="true"></i> Входящее
+    </button>
+    <button class="btn btn-ai btn-sm" onclick="runAI()">
+      <i class="ti ti-sparkles" aria-hidden="true"></i> ИИ-анализ
+    </button>
+    <button class="btn btn-outline btn-sm" onclick="openApiModal()" title="Настройки API">
+      <i class="ti ti-settings" aria-hidden="true"></i>
+    </button>
+  </div>
+</header>
+
+<!-- ═══════════════════════════ KPI BAR ══════════════════════════ -->
+<div class="kpi-bar">
+  <div class="kpi-card">
+    <div class="kpi-value" id="kpi-total">0</div>
+    <div class="kpi-label">Всего задач</div>
+  </div>
+  <div class="kpi-card kpi-success">
+    <div class="kpi-value" id="kpi-done">0</div>
+    <div class="kpi-label">Выполнено</div>
+  </div>
+  <div class="kpi-card kpi-danger">
+    <div class="kpi-value" id="kpi-overdue">0</div>
+    <div class="kpi-label">Просрочено</div>
+  </div>
+  <div class="kpi-card kpi-warning">
+    <div class="kpi-value" id="kpi-rejected">0</div>
+    <div class="kpi-label">Не принято</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value" id="kpi-readiness">—</div>
+    <div class="kpi-label">Ср. готовность</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value" id="kpi-score">—</div>
+    <div class="kpi-label">Ср. оценка</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ AI PANEL ═════════════════════════ -->
+<div class="ai-panel">
+  <div class="ai-panel-header" onclick="toggleAiPanel()">
+    <div class="ai-panel-title">
+      <i class="ti ti-brain" aria-hidden="true"></i>
+      ИИ-аналитическое заключение
+    </div>
+    <i class="ti ti-chevron-down" id="aiChevron" aria-hidden="true"></i>
+  </div>
+  <div class="ai-panel-body" id="aiPanelBody">
+    <div class="ai-text-box" id="aiText">
+      Нажмите «ИИ-анализ» для формирования аналитического заключения на основе актуальных данных реестров.
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TABS ═════════════════════════════ -->
+<nav class="tabs-nav">
+  <button class="tab-btn active" id="tab-as" onclick="switchTab('as')">
+    <i class="ti ti-calendar-event" aria-hidden="true"></i>
+    Аппаратные совещания (<span id="cnt-as">0</span>)
+  </button>
+  <button class="tab-btn" id="tab-vz" onclick="switchTab('vz')">
+    <i class="ti ti-inbox" aria-hidden="true"></i>
+    Входящие задания (<span id="cnt-vz">0</span>)
+  </button>
+  <button class="tab-btn" id="tab-stats" onclick="switchTab('stats')">
+    <i class="ti ti-chart-bar" aria-hidden="true"></i>
+    Статистика
+  </button>
+  <button class="tab-btn" id="tab-emp" onclick="switchTab('emp')">
+    <i class="ti ti-users" aria-hidden="true"></i>
+    Оценка подчинённых
+  </button>
+</nav>
+
+<!-- ═══════════════════ TAB: Аппаратные совещания ════════════════ -->
+<div class="tab-content active" id="content-as">
+  <div class="filters-bar">
+    <i class="ti ti-search" style="color:var(--text-muted);font-size:15px" aria-hidden="true"></i>
+    <input class="filter-input" type="text" id="as-search" placeholder="Поиск по содержанию, исполнителю, протоколу…" oninput="renderAS()">
+    <select class="filter-select" id="as-fstatus" onchange="renderAS()">
+      <option value="">Все статусы</option>
+      <option>В работе</option><option>Выполнено</option><option>Просрочено</option><option>На согласовании</option>
+    </select>
+    <select class="filter-select" id="as-ftheme" onchange="renderAS()">
+      <option value="">Все темы</option>
+      <option>Кадровое администрирование</option><option>Аттестация и оценка</option>
+      <option>Обучение и развитие</option><option>Оплата труда и KPI</option>
+      <option>Кадровая отчётность</option><option>Трудовые отношения</option>
+    </select>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>№</th><th>Дата</th><th>№ Протокола</th><th>Орган / совещание</th><th>Тема</th>
+          <th style="min-width:170px">Содержание</th><th>Исполнитель</th><th>Срок</th>
+          <th>Готовность</th><th>Контроль</th><th>Оценка</th><th>Статус</th><th>Действия</th>
+        </tr>
+      </thead>
+      <tbody id="as-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════ TAB: Входящие задания ════════════════════ -->
+<div class="tab-content" id="content-vz">
+  <div class="filters-bar">
+    <i class="ti ti-search" style="color:var(--text-muted);font-size:15px" aria-hidden="true"></i>
+    <input class="filter-input" type="text" id="vz-search" placeholder="Поиск по содержанию, исполнителю, № запроса…" oninput="renderVZ()">
+    <select class="filter-select" id="vz-fstatus" onchange="renderVZ()">
+      <option value="">Все статусы</option>
+      <option>В работе</option><option>Выполнено</option><option>Просрочено</option><option>На проверке</option>
+    </select>
+    <select class="filter-select" id="vz-forg" onchange="renderVZ()">
+      <option value="">Все органы</option>
+      <option>Директор</option><option>Финансовый департамент</option>
+      <option>Юридический отдел</option><option>Министерство труда</option><option>Внешний орган</option>
+    </select>
+    <select class="filter-select" id="vz-ftheme" onchange="renderVZ()">
+      <option value="">Все темы</option>
+      <option>Кадровое администрирование</option><option>Аттестация и оценка</option>
+      <option>Обучение и развитие</option><option>Оплата труда и KPI</option>
+      <option>Кадровая отчётность</option><option>Трудовые отношения</option>
+    </select>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>№</th><th>Дата вх.</th><th>№ Запроса</th><th>Орган-отправитель</th><th>Тема</th>
+          <th style="min-width:170px">Содержание</th><th>Исполнитель</th><th>Срок</th>
+          <th>Готовность</th><th>Контроль</th><th>Оценка</th><th>Статус</th><th>Действия</th>
+        </tr>
+      </thead>
+      <tbody id="vz-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════ TAB: Статистика ══════════════════════════ -->
+<div class="tab-content" id="content-stats">
+  <div class="stats-grid" id="statsGrid"></div>
+</div>
+
+<!-- ═══════════════════ TAB: Оценка подчинённых ══════════════════ -->
+<div class="tab-content" id="content-emp">
+  <div class="emp-grid" id="empGrid"></div>
+</div>
+
+<!-- ═══════════════════ MODAL: Добавление ════════════════════════ -->
+<div class="modal-overlay" id="addModal" style="display:none" onclick="overlayClose(event,'addModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="addModalTitle">Новое поручение</div>
+      <button class="modal-close" onclick="hideModal('addModal')" aria-label="Закрыть">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Содержание *</label>
+          <textarea class="form-control" id="a-content" placeholder="Краткое изложение задачи…"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Дата поручения</label>
+          <input class="form-control" type="date" id="a-date">
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="a-doc-lbl">№ Протокола</label>
+          <input class="form-control" type="text" id="a-doc" placeholder="№22-06/2026">
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="a-org-lbl">Орган / совещание</label>
+          <input class="form-control" type="text" id="a-org-text" placeholder="Наименование органа">
+          <select class="form-control" id="a-org-sel" style="display:none;margin-top:0">
+            <option value="">— выберите —</option>
+            <option>Директор</option><option>Финансовый департамент</option>
+            <option>Юридический отдел</option><option>Министерство труда</option><option>Внешний орган</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Тема</label>
+          <select class="form-control" id="a-theme">
+            <option value="">— выберите —</option>
+            <option>Кадровое администрирование</option><option>Аттестация и оценка</option>
+            <option>Обучение и развитие</option><option>Оплата труда и KPI</option>
+            <option>Кадровая отчётность</option><option>Трудовые отношения</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Исполнитель</label>
+          <select class="form-control" id="a-executor">
+            <option value="">— выберите —</option>
+            <option>Иванова А.В.</option><option>Петров С.К.</option>
+            <option>Козлов Р.Н.</option><option>Смирнова Е.Л.</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Срок исполнения</label>
+          <input class="form-control" type="date" id="a-deadline">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Статус</label>
+          <select class="form-control" id="a-status">
+            <option>В работе</option><option>Выполнено</option><option>Просрочено</option>
+            <option id="a-status-opt4">На согласовании</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Готовность, %</label>
+          <input class="form-control" type="number" id="a-readiness" min="0" max="100" value="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Контрольная отметка</label>
+          <select class="form-control" id="a-control">
+            <option>Ожидает</option><option>Принято</option><option>Доработка</option><option>Не принято</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Оценка исполнения</label>
+          <select class="form-control" id="a-score">
+            <option value="">— не выставлена —</option>
+            <option value="5">5</option><option value="4">4</option>
+            <option value="3">3</option><option value="2">2</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Комментарий руководителя</label>
+          <textarea class="form-control" id="a-comment" placeholder="Замечания…"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="hideModal('addModal')">Отмена</button>
+      <button class="btn btn-primary" onclick="saveAdd()">
+        <i class="ti ti-device-floppy" aria-hidden="true"></i> Сохранить
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ MODAL: Редактирование ════════════════════ -->
+<div class="modal-overlay" id="editModal" style="display:none" onclick="overlayClose(event,'editModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="editModalTitle">Редактирование</div>
+      <button class="modal-close" onclick="hideModal('editModal')" aria-label="Закрыть">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid" id="editGrid"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="hideModal('editModal')">Отмена</button>
+      <button class="btn btn-primary" onclick="saveEdit()">
+        <i class="ti ti-device-floppy" aria-hidden="true"></i> Сохранить
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ MODAL: API Key ═══════════════════════════ -->
+<div class="modal-overlay" id="apiModal" style="display:none" onclick="overlayClose(event,'apiModal')">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <div class="modal-title"><i class="ti ti-key"></i> Ключ Anthropic API</div>
+      <button class="modal-close" onclick="hideModal('apiModal')" aria-label="Закрыть">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">API-ключ (хранится только в памяти сессии)</label>
+        <input class="form-control" type="password" id="apiKeyInput" placeholder="sk-ant-api03-…">
+      </div>
+      <p style="margin-top:10px;font-size:11px;color:var(--text-muted);line-height:1.5">
+        Ключ используется исключительно для запросов к Anthropic API при формировании ИИ-заключения.
+        Он не сохраняется в коде приложения и сбрасывается при закрытии вкладки.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="hideModal('apiModal')">Отмена</button>
+      <button class="btn btn-primary" onclick="saveApiKey()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+//  CONSTANTS
+// ──────────────────────────────────────────────
+const THEMES = [
+  'Кадровое администрирование','Аттестация и оценка','Обучение и развитие',
+  'Оплата труда и KPI','Кадровая отчётность','Трудовые отношения'
+];
+const EXECUTORS = ['Иванова А.В.','Петров С.К.','Козлов Р.Н.','Смирнова Е.Л.'];
+const VZ_ORGS = ['Директор','Финансовый департамент','Юридический отдел','Министерство труда','Внешний орган'];
+
+// ──────────────────────────────────────────────
+//  STATE
+// ──────────────────────────────────────────────
+let apiKey = '';
+let addType = 'as';
+let editType = null;
+let editId   = null;
+
+let asRecords = [
+  { id:'АС-001', date:'2026-06-02', doc:'№20-06/2026', org:'Аппаратное совещание',       theme:'Кадровая отчётность',         content:'Подготовить сводный отчёт по укомплектованности штата за I полугодие 2026 года',                                               executor:'Иванова А.В.',  deadline:'2026-06-20', readiness:100, control:'Принято',   score:'5', status:'Выполнено',        comment:'Отчёт подготовлен своевременно, замечаний нет.' },
+  { id:'АС-002', date:'2026-06-02', doc:'№20-06/2026', org:'Аппаратное совещание',       theme:'Оплата труда и KPI',           content:'Разработать предложения по пересмотру системы KPI для среднего менеджмента',                                                    executor:'Петров С.К.',   deadline:'2026-06-15', readiness:60,  control:'Доработка', score:'3', status:'Просрочено',       comment:'Требуется пересмотр методологии расчёта.' },
+  { id:'АС-003', date:'2026-06-10', doc:'№21-06/2026', org:'Совещание по персоналу',     theme:'Аттестация и оценка',          content:'Провести внеплановую аттестацию сотрудников отдела закупок',                                                                       executor:'Козлов Р.Н.',   deadline:'2026-07-05', readiness:40,  control:'Ожидает',   score:'',  status:'В работе',         comment:'' },
+  { id:'АС-004', date:'2026-06-10', doc:'№21-06/2026', org:'Совещание по персоналу',     theme:'Обучение и развитие',          content:'Согласовать план обучения сотрудников на III квартал 2026 года с учебным центром',                                                 executor:'Смирнова Е.Л.', deadline:'2026-06-30', readiness:85,  control:'Ожидает',   score:'',  status:'На согласовании',  comment:'На финальном согласовании с директором.' },
+  { id:'АС-005', date:'2026-06-17', doc:'№22-06/2026', org:'Аппаратное совещание',       theme:'Трудовые отношения',           content:'Подготовить пакет документов для оформления дополнительного соглашения к коллективному договору',                                  executor:'Иванова А.В.',  deadline:'2026-07-01', readiness:70,  control:'Ожидает',   score:'',  status:'В работе',         comment:'' },
+  { id:'АС-006', date:'2026-06-17', doc:'№22-06/2026', org:'Аппаратное совещание',       theme:'Кадровое администрирование',   content:'Обновить должностные инструкции по 15 позициям в связи с реструктуризацией',                                                       executor:'Петров С.К.',   deadline:'2026-06-25', readiness:20,  control:'Не принято',score:'2', status:'Просрочено',       comment:'Инструкции не соответствуют новым регламентам.' },
+];
+let asCounter = asRecords.length;
+
+let vzRecords = [
+  { id:'ВЗ-001', date:'2026-06-03', doc:'ДИР-19/2026',  org:'Директор',                   theme:'Кадровая отчётность',         content:'Предоставить аналитику по текучести кадров за последние 12 месяцев в разрезе подразделений',                                       executor:'Иванова А.В.',  deadline:'2026-06-12', readiness:100, control:'Принято',   score:'5', status:'Выполнено',  comment:'' },
+  { id:'ВЗ-002', date:'2026-06-05', doc:'ФД-91/2026',   org:'Финансовый департамент',      theme:'Оплата труда и KPI',           content:'Согласовать плановый ФОТ на III квартал 2026 года с разбивкой по категориям персонала',                                          executor:'Петров С.К.',   deadline:'2026-06-18', readiness:100, control:'Принято',   score:'4', status:'Выполнено',  comment:'Незначительные расхождения в категории ИТР.' },
+  { id:'ВЗ-003', date:'2026-06-08', doc:'ЮО-44/2026',   org:'Юридический отдел',           theme:'Трудовые отношения',           content:'Устранить замечания по оформлению трудовых договоров с дистанционными работниками',                                               executor:'Смирнова Е.Л.', deadline:'2026-06-22', readiness:55,  control:'Доработка', score:'3', status:'Просрочено', comment:'Не все замечания устранены.' },
+  { id:'ВЗ-004', date:'2026-06-11', doc:'МТ-007/2026',  org:'Министерство труда',          theme:'Кадровая отчётность',         content:'Подготовить форму П-4 (НЗ) за май 2026 года и направить в органы статистики',                                                    executor:'Козлов Р.Н.',   deadline:'2026-07-10', readiness:30,  control:'Ожидает',   score:'',  status:'В работе',   comment:'' },
+  { id:'ВЗ-005', date:'2026-06-15', doc:'ДИР-22/2026',  org:'Директор',                   theme:'Аттестация и оценка',          content:'Разработать критерии оценки управленческих компетенций для руководителей отделов',                                               executor:'Козлов Р.Н.',   deadline:'2026-07-01', readiness:50,  control:'Ожидает',   score:'',  status:'В работе',   comment:'' },
+  { id:'ВЗ-006', date:'2026-06-20', doc:'ФД-95/2026',   org:'Финансовый департамент',      theme:'Оплата труда и KPI',           content:'Представить обоснование индексации заработной платы с учётом инфляционных показателей',                                          executor:'Смирнова Е.Л.', deadline:'2026-07-03', readiness:15,  control:'Ожидает',   score:'',  status:'В работе',   comment:'' },
+];
+let vzCounter = vzRecords.length;
+
+// ──────────────────────────────────────────────
+//  UTILS
+// ──────────────────────────────────────────────
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+
+function daysDiff(ds) {
+  if (!ds) return 9999;
+  return Math.floor((new Date(ds) - new Date(todayStr())) / 86400000);
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  const [y,m,dd] = d.split('-');
+  return `${dd}.${m}.${y}`;
+}
+
+function deadlineMeta(r) {
+  if (!r.deadline) return { rowCls:'', tdCls:'', lines:[fmtDate(r.deadline)] };
+  if (r.status === 'Выполнено') return { rowCls:'', tdCls:'', lines:[fmtDate(r.deadline)] };
+  const diff = daysDiff(r.deadline);
+  if (diff < 0)  return { rowCls:'row-overdue', tdCls:'deadline-overdue', lines:[fmtDate(r.deadline), `просрочено ${-diff} дн.`] };
+  if (diff <= 3) return { rowCls:'row-urgent',  tdCls:'deadline-urgent',  lines:[fmtDate(r.deadline), `осталось ${diff} дн.`] };
+  return { rowCls:'', tdCls:'', lines:[fmtDate(r.deadline)] };
+}
+
+function badge(text, cls) { return `<span class="badge ${cls}">${text}</span>`; }
+
+function controlBadge(v) {
+  const m = { 'Принято':'badge-success','Доработка':'badge-warning','Не принято':'badge-danger','Ожидает':'badge-gray','На согласовании':'badge-info' };
+  return badge(v||'—', m[v]||'badge-gray');
+}
+function statusBadge(v) {
+  const m = { 'Выполнено':'badge-success','В работе':'badge-info','Просрочено':'badge-danger','На согласовании':'badge-purple','На проверке':'badge-purple' };
+  return badge(v, m[v]||'badge-gray');
+}
+function scoreBadge(s) {
+  if (!s) return '<span style="color:var(--text-muted)">—</span>';
+  const m = { '5':'badge-success','4':'badge-info','3':'badge-warning','2':'badge-danger' };
+  return badge(s, m[s]||'badge-gray');
+}
+
+function progressHtml(r) {
+  const pct = Math.min(100, Math.max(0, parseInt(r)||0));
+  const cls = pct >= 80 ? 'pf-high' : pct >= 40 ? 'pf-mid' : 'pf-low';
+  return `<div class="progress-wrap">${pct}%<div class="progress-bar"><div class="progress-fill ${cls}" style="width:${pct}%"></div></div></div>`;
+}
+
+function toast(msg, color) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span style="color:${color||'var(--bg-success)'}">${msg}</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ──────────────────────────────────────────────
+//  RENDER TABLE ROW
+// ──────────────────────────────────────────────
+function buildRow(r, type) {
+  const dl = deadlineMeta(r);
+  const dlHtml = dl.lines.map((l,i) => i===0 ? esc(l) : `<br><small>${esc(l)}</small>`).join('');
+  return `<tr class="${dl.rowCls}">
+    <td class="id-cell">${esc(r.id)}</td>
+    <td style="white-space:nowrap">${fmtDate(r.date)}</td>
+    <td style="white-space:nowrap;font-size:11px">${esc(r.doc)||'—'}</td>
+    <td style="max-width:130px;font-size:11px;line-height:1.3">${esc(r.org)||'—'}</td>
+    <td style="max-width:110px"><span style="font-size:10px;color:var(--text-muted);line-height:1.3">${esc(r.theme)||'—'}</span></td>
+    <td class="content-cell">${esc(r.content)}</td>
+    <td style="white-space:nowrap">${esc(r.executor)||'—'}</td>
+    <td class="${dl.tdCls}" style="white-space:nowrap;font-size:11px">${dlHtml}</td>
+    <td>${progressHtml(r.readiness)}</td>
+    <td>${controlBadge(r.control)}</td>
+    <td>${scoreBadge(r.score)}</td>
+    <td>${statusBadge(r.status)}</td>
+    <td style="white-space:nowrap">
+      <button class="act-btn" onclick="openEdit('${type}','${esc(r.id)}')" title="Редактировать"><i class="ti ti-pencil" aria-hidden="true"></i></button>
+      <button class="act-btn del" onclick="deleteRec('${type}','${esc(r.id)}')" title="Удалить"><i class="ti ti-trash" aria-hidden="true"></i></button>
+    </td>
+  </tr>`;
+}
+
+// ──────────────────────────────────────────────
+//  RENDER AS
+// ──────────────────────────────────────────────
+function renderAS() {
+  const q = document.getElementById('as-search').value.toLowerCase();
+  const fs = document.getElementById('as-fstatus').value;
+  const ft = document.getElementById('as-ftheme').value;
+  const rows = asRecords.filter(r =>
+    (!fs || r.status === fs) &&
+    (!ft || r.theme  === ft) &&
+    (!q  || [r.content,r.executor,r.doc,r.org].join(' ').toLowerCase().includes(q))
+  );
+  document.getElementById('cnt-as').textContent = asRecords.length;
+  const tb = document.getElementById('as-tbody');
+  tb.innerHTML = rows.length
+    ? rows.map(r => buildRow(r,'as')).join('')
+    : `<tr><td colspan="13"><div class="empty-state"><i class="ti ti-inbox-off"></i>Записей не найдено</div></td></tr>`;
+}
+
+// ──────────────────────────────────────────────
+//  RENDER VZ
+// ──────────────────────────────────────────────
+function renderVZ() {
+  const q  = document.getElementById('vz-search').value.toLowerCase();
+  const fs = document.getElementById('vz-fstatus').value;
+  const fo = document.getElementById('vz-forg').value;
+  const ft = document.getElementById('vz-ftheme').value;
+  const rows = vzRecords.filter(r =>
+    (!fs || r.status === fs) &&
+    (!fo || r.org    === fo) &&
+    (!ft || r.theme  === ft) &&
+    (!q  || [r.content,r.executor,r.doc].join(' ').toLowerCase().includes(q))
+  );
+  document.getElementById('cnt-vz').textContent = vzRecords.length;
+  const tb = document.getElementById('vz-tbody');
+  tb.innerHTML = rows.length
+    ? rows.map(r => buildRow(r,'vz')).join('')
+    : `<tr><td colspan="13"><div class="empty-state"><i class="ti ti-inbox-off"></i>Записей не найдено</div></td></tr>`;
+}
+
+// ──────────────────────────────────────────────
+//  RENDER KPI
+// ──────────────────────────────────────────────
+function renderKPI() {
+  const all = [...asRecords, ...vzRecords];
+  const total = all.length;
+  const done = all.filter(r => r.status === 'Выполнено').length;
+  const overdue = all.filter(r => r.status !== 'Выполнено' && r.deadline && daysDiff(r.deadline) < 0).length;
+  const rejected = all.filter(r => r.control === 'Не принято').length;
+  const avgR = total ? Math.round(all.reduce((s,r) => s+(parseInt(r.readiness)||0), 0)/total) : 0;
+  const scored = all.filter(r => r.score);
+  const avgS = scored.length ? (scored.reduce((s,r)=>s+parseInt(r.score),0)/scored.length).toFixed(1) : '—';
+  document.getElementById('kpi-total').textContent    = total;
+  document.getElementById('kpi-done').textContent     = `${done} (${total ? Math.round(done/total*100) : 0}%)`;
+  document.getElementById('kpi-overdue').textContent  = overdue;
+  document.getElementById('kpi-rejected').textContent = rejected;
+  document.getElementById('kpi-readiness').textContent= `${avgR}%`;
+  document.getElementById('kpi-score').textContent    = avgS;
+}
+
+// ──────────────────────────────────────────────
+//  RENDER STATS
+// ──────────────────────────────────────────────
+const CHART_COLORS = {
+  'Выполнено':'#10b981','В работе':'#6366f1','Просрочено':'#ef4444',
+  'На согласовании':'#8b5cf6','На проверке':'#8b5cf6',
+  'Кадровое администрирование':'#3b82f6','Аттестация и оценка':'#10b981',
+  'Обучение и развитие':'#f59e0b','Оплата труда и KPI':'#8b5cf6',
+  'Кадровая отчётность':'#ef4444','Трудовые отношения':'#06b6d4',
+};
+const EXE_COLORS = ['#3b82f6','#10b981','#f59e0b','#8b5cf6'];
+
+function buildChart(title, items, maxV) {
+  const rows = items.map(([lbl, cnt, extra]) => {
+    const pct = maxV ? Math.round(cnt/maxV*100) : 0;
+    const color = CHART_COLORS[lbl] || '#3b82f6';
+    const border = extra ? 'border-left:3px solid #ef4444' : '';
+    return `<div class="chart-row">
+      <div class="chart-lbl">${esc(lbl)}</div>
+      <div class="chart-track">
+        <div class="chart-fill" style="width:${pct}%;background:${color};${border}">${cnt>0&&pct>20?cnt:''}</div>
+      </div>
+      <div class="chart-cnt">${cnt}</div>
+    </div>`;
+  }).join('');
+  return `<div class="chart-card"><div class="chart-title">${title}</div>${rows}</div>`;
+}
+
+function renderStats() {
+  const all = [...asRecords, ...vzRecords];
+  const asStatuses = ['В работе','Выполнено','Просрочено','На согласовании'];
+  const vzStatuses = ['В работе','Выполнено','Просрочено','На проверке'];
+  const asItems = asStatuses.map(s => [s, asRecords.filter(r=>r.status===s).length]);
+  const vzItems = vzStatuses.map(s => [s, vzRecords.filter(r=>r.status===s).length]);
+  const themeItems = THEMES.map(t => [t, all.filter(r=>r.theme===t).length]);
+  const execItems  = EXECUTORS.map(e => {
+    const tasks = all.filter(r=>r.executor===e);
+    return [e, tasks.length, tasks.some(r=>r.status==='Просрочено')];
+  });
+  const maxAS = Math.max(...asItems.map(([,c])=>c), 1);
+  const maxVZ = Math.max(...vzItems.map(([,c])=>c), 1);
+  const maxTh = Math.max(...themeItems.map(([,c])=>c), 1);
+  const maxEx = Math.max(...execItems.map(([,c])=>c), 1);
+  document.getElementById('statsGrid').innerHTML = [
+    buildChart('АС — распределение по статусам', asItems, maxAS),
+    buildChart('ВЗ — распределение по статусам', vzItems, maxVZ),
+    buildChart('Все задачи — по тематическим направлениям', themeItems, maxTh),
+    buildChart('Нагрузка по исполнителям (красная линия = есть просрочка)', execItems, maxEx),
+  ].join('');
+}
+
+// ──────────────────────────────────────────────
+//  DISCIPLINE INDEX
+// ──────────────────────────────────────────────
+function calcIndex(executor) {
+  const all = [...asRecords,...vzRecords].filter(r => r.executor === executor);
+  if (!all.length) return { idx:'—', rating:'—', total:0, done:0, overdue:0, rejected:0, avgR:0, avgS:'—' };
+  const total    = all.length;
+  const done     = all.filter(r=>r.status==='Выполнено').length;
+  const overdue  = all.filter(r=>r.status==='Просрочено').length;
+  const rejected = all.filter(r=>r.control==='Не принято').length;
+  const avgR     = all.reduce((s,r)=>s+(parseInt(r.readiness)||0),0)/total;
+  const scored   = all.filter(r=>r.score);
+  const avgScore = scored.length ? scored.reduce((s,r)=>s+parseInt(r.score),0)/scored.length : null;
+  let base = 5.0 - (overdue/total)*2.0 - (rejected/total)*1.5 + (avgR-50)/200;
+  let idx  = avgScore !== null ? base*0.4 + avgScore*0.6 : base;
+  idx = Math.max(1.0, Math.min(5.0, idx));
+  const rating = idx >= 4.5 ? 'A' : idx >= 3.5 ? 'B' : idx >= 2.5 ? 'C' : 'D';
+  return { idx:idx.toFixed(2), rating, total, done, overdue, rejected,
+           avgR:Math.round(avgR), avgS: avgScore ? avgScore.toFixed(1) : '—' };
+}
+
+// ──────────────────────────────────────────────
+//  RENDER EMPLOYEES
+// ──────────────────────────────────────────────
+const RATING_DESC = { A:'Отличная дисциплина', B:'Хорошая дисциплина', C:'Удовлетворительная', D:'Неудовлетворительная' };
+const RATING_CLS  = { A:'rc-a', B:'rc-b', C:'rc-c', D:'rc-d' };
+const RATING_CLR  = { A:'#10b981', B:'#3b82f6', C:'#f59e0b', D:'#ef4444' };
+
+function renderEmployees() {
+  document.getElementById('empGrid').innerHTML = EXECUTORS.map(e => {
+    const s = calcIndex(e);
+    const rc = RATING_CLS[s.rating] || 'rc-b';
+    return `<div class="emp-card">
+      <div class="emp-head">
+        <div>
+          <div class="emp-name">${esc(e)}</div>
+          <div class="emp-role">${RATING_DESC[s.rating]||''}</div>
+        </div>
+        <div class="emp-circle ${rc}">${s.rating}</div>
+      </div>
+      <div class="emp-stats">
+        <div class="emp-stat"><div class="emp-stat-val">${s.total}</div><div class="emp-stat-lbl">Всего задач</div></div>
+        <div class="emp-stat es-success"><div class="emp-stat-val">${s.done}</div><div class="emp-stat-lbl">Выполнено</div></div>
+        <div class="emp-stat ${s.overdue>0?'es-danger':''}"><div class="emp-stat-val">${s.overdue}</div><div class="emp-stat-lbl">Просрочено</div></div>
+        <div class="emp-stat ${s.rejected>0?'es-danger':''}"><div class="emp-stat-val">${s.rejected}</div><div class="emp-stat-lbl">Не принято</div></div>
+        <div class="emp-stat"><div class="emp-stat-val">${s.avgR}%</div><div class="emp-stat-lbl">Ср. готовность</div></div>
+        <div class="emp-stat"><div class="emp-stat-val">${s.avgS}</div><div class="emp-stat-lbl">Ср. оценка</div></div>
+      </div>
+      <div class="emp-discipline">
+        <div class="emp-disc-lbl">Индекс дисциплины</div>
+        <div class="emp-disc-val" style="color:${RATING_CLR[s.rating]}">${s.idx}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ──────────────────────────────────────────────
+//  RENDER ALL
+// ──────────────────────────────────────────────
+function renderAll() {
+  renderKPI();
+  renderAS();
+  renderVZ();
+  const activeTab = document.querySelector('.tab-btn.active')?.id?.replace('tab-','');
+  if (activeTab === 'stats') renderStats();
+  if (activeTab === 'emp')   renderEmployees();
+}
+
+// ──────────────────────────────────────────────
+//  TABS
+// ──────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('content-' + name).classList.add('active');
+  if (name === 'stats') renderStats();
+  if (name === 'emp')   renderEmployees();
+}
+
+// ──────────────────────────────────────────────
+//  AI PANEL TOGGLE
+// ──────────────────────────────────────────────
+function toggleAiPanel() {
+  const body = document.getElementById('aiPanelBody');
+  const ch   = document.getElementById('aiChevron');
+  body.classList.toggle('open');
+  ch.className = body.classList.contains('open') ? 'ti ti-chevron-up' : 'ti ti-chevron-down';
+}
+
+// ──────────────────────────────────────────────
+//  AI ANALYSIS
+// ──────────────────────────────────────────────
+async function runAI() {
+  if (!apiKey) { openApiModal(); toast('Введите API-ключ Anthropic', 'var(--bg-warning)'); return; }
+  const body = document.getElementById('aiPanelBody');
+  const text = document.getElementById('aiText');
+  body.classList.add('open');
+  document.getElementById('aiChevron').className = 'ti ti-chevron-up';
+  text.innerHTML = `<div class="ai-loading"><div class="spinner"></div>Формируется аналитическое заключение…</div>`;
+
+  const fmt = (recs, type) => recs.map(r =>
+    `[${r.id}] ${type==='as'?'Протокол':'Запрос'}: ${r.doc||'б/н'} | Орган: ${r.org} | Тема: ${r.theme} | Содержание: ${r.content} | Исполнитель: ${r.executor} | Срок: ${r.deadline||'не указан'} | Готовность: ${r.readiness}% | Статус: ${r.status} | Контроль: ${r.control} | Оценка: ${r.score||'—'}`
+  ).join('\n');
+
+  const prompt = `Вы — аналитический ИИ-агент контроля исполнительской дисциплины HR-блока. Дата анализа: ${todayStr()}.
+
+РЕЕСТР АППАРАТНЫХ СОВЕЩАНИЙ (АС):
+${fmt(asRecords,'as')}
+
+РЕЕСТР ВХОДЯЩИХ ЗАДАНИЙ (ВЗ):
+${fmt(vzRecords,'vz')}
+
+Подготовьте аналитическое заключение объёмом 6–8 предложений в официально-деловом стиле, сплошным текстом, без маркированных списков. Включите: (1) сводный уровень исполнительской дисциплины отдельно по АС и ВЗ; (2) критичные нарушения с конкретными ID записей и номерами протоколов/запросов; (3) краткую оценку каждого исполнителя одной фразой; (4) топ-2 приоритетных действия для руководителя на ближайшую неделю.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-calls': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1200,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(()=>({}));
+      text.innerHTML = `<span style="color:var(--bg-danger)">Ошибка API ${res.status}: ${err.error?.message||'неизвестная ошибка'}</span>`;
+      return;
+    }
+    const data = await res.json();
+    text.textContent = data.content?.[0]?.text || 'Нет ответа от API.';
+  } catch(e) {
+    text.innerHTML = `<span style="color:var(--bg-danger)">Ошибка сети: ${esc(e.message)}</span>`;
+  }
+}
+
+// ──────────────────────────────────────────────
+//  MODAL HELPERS
+// ──────────────────────────────────────────────
+function hideModal(id) { document.getElementById(id).style.display = 'none'; }
+function overlayClose(e, id) { if (e.target.id === id) hideModal(id); }
+
+// ──────────────────────────────────────────────
+//  ADD MODAL
+// ──────────────────────────────────────────────
+function openAddModal(type) {
+  addType = type;
+  document.getElementById('addModalTitle').textContent = type === 'as' ? '+ Аппаратное совещание' : '+ Входящее задание';
+  document.getElementById('a-doc-lbl').textContent  = type === 'as' ? '№ Протокола' : '№ Запроса / документа';
+  document.getElementById('a-org-lbl').textContent  = type === 'as' ? 'Орган / совещание' : 'Орган-отправитель';
+  document.getElementById('a-org-text').style.display = type === 'as' ? '' : 'none';
+  document.getElementById('a-org-sel').style.display  = type === 'vz' ? '' : 'none';
+  document.getElementById('a-status-opt4').textContent = type === 'as' ? 'На согласовании' : 'На проверке';
+  ['a-content','a-doc','a-org-text','a-comment'].forEach(id => document.getElementById(id).value = '');
+  ['a-theme','a-executor','a-status','a-control','a-score'].forEach(id => document.getElementById(id).selectedIndex = 0);
+  document.getElementById('a-readiness').value = 0;
+  document.getElementById('a-date').value = todayStr();
+  document.getElementById('a-org-sel').selectedIndex = 0;
+  document.getElementById('addModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('a-content').focus(), 80);
+}
+
+function saveAdd() {
+  const content = document.getElementById('a-content').value.trim();
+  if (!content) { toast('Заполните поле «Содержание»','var(--bg-danger)'); return; }
+  const org = addType === 'as'
+    ? document.getElementById('a-org-text').value
+    : document.getElementById('a-org-sel').value;
+  const rec = {
+    date:      document.getElementById('a-date').value,
+    doc:       document.getElementById('a-doc').value,
+    org,
+    theme:     document.getElementById('a-theme').value,
+    content,
+    executor:  document.getElementById('a-executor').value,
+    deadline:  document.getElementById('a-deadline')?.value || '',
+    readiness: parseInt(document.getElementById('a-readiness').value)||0,
+    control:   document.getElementById('a-control').value,
+    score:     document.getElementById('a-score').value,
+    status:    document.getElementById('a-status').value,
+    comment:   document.getElementById('a-comment').value,
+  };
+  if (addType === 'as') {
+    asCounter++;
+    rec.id = `АС-${String(asCounter).padStart(3,'0')}`;
+    asRecords.push(rec);
+  } else {
+    vzCounter++;
+    rec.id = `ВЗ-${String(vzCounter).padStart(3,'0')}`;
+    vzRecords.push(rec);
+  }
+  hideModal('addModal');
+  renderAll();
+  toast(`Запись ${rec.id} добавлена`);
+}
+
+// ──────────────────────────────────────────────
+//  EDIT MODAL
+// ──────────────────────────────────────────────
+function selOpts(options, current) {
+  return options.map(o => `<option ${o===current?'selected':''}>${esc(o)}</option>`).join('');
+}
+
+function openEdit(type, id) {
+  editType = type;
+  editId   = id;
+  const records = type === 'as' ? asRecords : vzRecords;
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  const statusOpts = type === 'as'
+    ? ['В работе','Выполнено','Просрочено','На согласовании']
+    : ['В работе','Выполнено','Просрочено','На проверке'];
+  const orgField = type === 'as'
+    ? `<input class="form-control" type="text" id="ef-org" value="${esc(r.org||'')}">`
+    : `<select class="form-control" id="ef-org">${selOpts(VZ_ORGS, r.org)}</select>`;
+  document.getElementById('editModalTitle').textContent = `Редактирование ${id}`;
+  document.getElementById('editGrid').innerHTML = `
+    <div class="form-group full">
+      <label class="form-label">Содержание *</label>
+      <textarea class="form-control" id="ef-content">${esc(r.content)}</textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Дата</label>
+      <input class="form-control" type="date" id="ef-date" value="${r.date||''}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">${type==='as'?'№ Протокола':'№ Запроса'}</label>
+      <input class="form-control" type="text" id="ef-doc" value="${esc(r.doc||'')}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">${type==='as'?'Орган / совещание':'Орган-отправитель'}</label>
+      ${orgField}
+    </div>
+    <div class="form-group">
+      <label class="form-label">Тема</label>
+      <select class="form-control" id="ef-theme">${selOpts(THEMES, r.theme)}</select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Исполнитель</label>
+      <select class="form-control" id="ef-executor">${selOpts(EXECUTORS, r.executor)}</select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Срок исполнения</label>
+      <input class="form-control" type="date" id="ef-deadline" value="${r.deadline||''}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Готовность, %</label>
+      <input class="form-control" type="number" id="ef-readiness" min="0" max="100" value="${r.readiness||0}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Контрольная отметка</label>
+      <select class="form-control" id="ef-control">${selOpts(['Ожидает','Принято','Доработка','Не принято'], r.control)}</select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Оценка исполнения</label>
+      <select class="form-control" id="ef-score">
+        <option value="" ${!r.score?'selected':''}>— не выставлена —</option>
+        ${['5','4','3','2'].map(v=>`<option value="${v}" ${v===r.score?'selected':''}>${v}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Статус</label>
+      <select class="form-control" id="ef-status">${selOpts(statusOpts, r.status)}</select>
+    </div>
+    <div class="form-group full">
+      <label class="form-label">Комментарий руководителя</label>
+      <textarea class="form-control" id="ef-comment">${esc(r.comment||'')}</textarea>
+    </div>
+  `;
+  document.getElementById('editModal').style.display = 'flex';
+}
+
+function saveEdit() {
+  const records = editType === 'as' ? asRecords : vzRecords;
+  const idx = records.findIndex(x => x.id === editId);
+  if (idx === -1) return;
+  const content = document.getElementById('ef-content').value.trim();
+  if (!content) { toast('Заполните поле «Содержание»','var(--bg-danger)'); return; }
+  records[idx] = { ...records[idx],
+    content,
+    date:      document.getElementById('ef-date').value,
+    doc:       document.getElementById('ef-doc').value,
+    org:       document.getElementById('ef-org').value,
+    theme:     document.getElementById('ef-theme').value,
+    executor:  document.getElementById('ef-executor').value,
+    deadline:  document.getElementById('ef-deadline').value,
+    readiness: parseInt(document.getElementById('ef-readiness').value)||0,
+    control:   document.getElementById('ef-control').value,
+    score:     document.getElementById('ef-score').value,
+    status:    document.getElementById('ef-status').value,
+    comment:   document.getElementById('ef-comment').value,
+  };
+  hideModal('editModal');
+  renderAll();
+  toast(`Запись ${editId} обновлена`);
+}
+
+// ──────────────────────────────────────────────
+//  DELETE
+// ──────────────────────────────────────────────
+function deleteRec(type, id) {
+  if (!confirm(`Удалить запись ${id}?`)) return;
+  if (type === 'as') asRecords = asRecords.filter(r => r.id !== id);
+  else               vzRecords = vzRecords.filter(r => r.id !== id);
+  renderAll();
+  toast(`Запись ${id} удалена`, 'var(--bg-warning)');
+}
+
+// ──────────────────────────────────────────────
+//  API KEY MODAL
+// ──────────────────────────────────────────────
+function openApiModal() {
+  document.getElementById('apiKeyInput').value = apiKey;
+  document.getElementById('apiModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('apiKeyInput').focus(), 80);
+}
+function saveApiKey() {
+  apiKey = document.getElementById('apiKeyInput').value.trim();
+  hideModal('apiModal');
+  if (apiKey) toast('API-ключ сохранён в сессии');
+}
+
+// ──────────────────────────────────────────────
+//  INIT
+// ──────────────────────────────────────────────
+renderAll();
+</script>
+</body>
+</html>
